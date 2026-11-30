@@ -6,6 +6,8 @@ import android.os.Bundle
 import android.view.View
 import android.widget.Button
 import android.widget.EditText
+import android.widget.ImageButton
+import android.widget.PopupMenu
 import android.widget.TextView
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
@@ -37,14 +39,12 @@ class MeterDetailActivity : AppCompatActivity() {
     private var meterId: Long = 0
     private var currentMeter: Meter? = null
 
-    // Лаунчер для сохранения файла (Экспорт)
     private val createCsvLauncher = registerForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri: Uri? ->
         if (uri != null) {
             writeCsvToUri(uri)
         }
     }
 
-    // Лаунчер для выбора файла (Импорт)
     private val openCsvLauncher = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         if (uri != null) {
             viewModel.importReadings(uri)
@@ -55,7 +55,6 @@ class MeterDetailActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_meter_detail)
 
-        // Опускаем контент под статус-бар (чтобы кнопки не прятались под шторкой)
         androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.main)) { view, insets ->
             val statusBarHeight = insets.getInsets(androidx.core.view.WindowInsetsCompat.Type.statusBars()).top
             view.setPadding(0, statusBarHeight, 0, 0)
@@ -64,26 +63,37 @@ class MeterDetailActivity : AppCompatActivity() {
 
         meterId = intent.getLongExtra(EXTRA_METER_ID, 0)
 
-        findViewById<Button>(R.id.backButton).setOnClickListener {
-            finish()
-        }
+        // НАШЕ НОВОЕ МЕНЮ "ТРИ ТОЧКИ"
+        findViewById<ImageButton>(R.id.menuButton).setOnClickListener { view ->
+            val popup = PopupMenu(this, view)
+            popup.menu.add(0, 1, 0, "Изменить тариф")
+            popup.menu.add(0, 2, 1, "Экспорт в CSV")
+            popup.menu.add(0, 3, 2, "Импорт из CSV")
 
-        findViewById<Button>(R.id.tariffButton).setOnClickListener {
-            showTariffDialog()
-        }
-
-        findViewById<Button>(R.id.exportButton).setOnClickListener {
-            val meter = currentMeter
-            if (meter != null) {
-                val safeName = meter.name.replace(" ", "_")
-                val safeSerial = meter.serialNumber.replace(" ", "_")
-                val fileName = "Meter_${safeName}_${safeSerial}_${System.currentTimeMillis()}.csv"
-                createCsvLauncher.launch(fileName)
+            popup.setOnMenuItemClickListener { item ->
+                when (item.itemId) {
+                    1 -> {
+                        showTariffDialog()
+                        true
+                    }
+                    2 -> {
+                        val meter = currentMeter
+                        if (meter != null) {
+                            val safeName = meter.name.replace(" ", "_")
+                            val safeSerial = meter.serialNumber.replace(" ", "_")
+                            val fileName = "Meter_${safeName}_${safeSerial}_${System.currentTimeMillis()}.csv"
+                            createCsvLauncher.launch(fileName)
+                        }
+                        true
+                    }
+                    3 -> {
+                        openCsvLauncher.launch(arrayOf("text/csv", "text/comma-separated-values", "application/csv", "text/plain", "*/*"))
+                        true
+                    }
+                    else -> false
+                }
             }
-        }
-
-        findViewById<Button>(R.id.importButton).setOnClickListener {
-            openCsvLauncher.launch(arrayOf("text/csv", "text/comma-separated-values", "application/csv", "text/plain", "*/*"))
+            popup.show()
         }
 
         val recyclerView = findViewById<RecyclerView>(R.id.readingsRecyclerView)
@@ -98,7 +108,6 @@ class MeterDetailActivity : AppCompatActivity() {
 
         viewModel.setMeterId(meterId)
 
-        // Подписка на статус импорта
         lifecycleScope.launch {
             viewModel.importStatus.collect { message ->
                 if (message != null) {
@@ -108,13 +117,11 @@ class MeterDetailActivity : AppCompatActivity() {
             }
         }
 
-        // Загружаем информацию о счётчике и ПРИНУДИТЕЛЬНО обновляем список
         lifecycleScope.launch {
             viewModel.meter.collect { meter ->
                 meter?.let {
                     currentMeter = it
                     bindMeterInfo(it)
-                    // Принудительно передаем текущие показания в адаптер, когда счётчик загрузился
                     val currentList = viewModel.readings.value
                     adapter.submitList(currentList, it.type, it.isTwoTariff, it.tariff, it.tariffNight)
                     emptyText.visibility = if (currentList.isEmpty()) View.VISIBLE else View.GONE
@@ -123,7 +130,6 @@ class MeterDetailActivity : AppCompatActivity() {
             }
         }
 
-        // Загружаем историю показаний
         lifecycleScope.launch {
             viewModel.readings.collect { list ->
                 val meter = currentMeter
@@ -168,11 +174,11 @@ class MeterDetailActivity : AppCompatActivity() {
             }
             meter.verificationEndDate - currentTime < thirtyDaysInMillis -> {
                 verificationTextView.text = "$text\n⚠️ Скоро заканчивается!"
-                verificationTextView.setTextColor(android.graphics.Color.parseColor("#FF9800")) // Оранжевый
+                verificationTextView.setTextColor(android.graphics.Color.parseColor("#FF9800"))
             }
             else -> {
                 verificationTextView.text = text
-                verificationTextView.setTextColor(android.graphics.Color.parseColor("#666666")) // Обычный серый
+                verificationTextView.setTextColor(android.graphics.Color.parseColor("#666666"))
             }
         }
     }
@@ -203,10 +209,7 @@ class MeterDetailActivity : AppCompatActivity() {
 
     private fun showTariffDialog() {
         val meter = currentMeter
-        if (meter == null) {
-            android.widget.Toast.makeText(this, "Счётчик ещё загружается, подождите", android.widget.Toast.LENGTH_SHORT).show()
-            return
-        }
+        if (meter == null) return
 
         val dialogView = layoutInflater.inflate(R.layout.dialog_tariff, null)
         val tariffInput = dialogView.findViewById<EditText>(R.id.tariffInput)
@@ -228,7 +231,6 @@ class MeterDetailActivity : AppCompatActivity() {
                 val tariffNight = if (meter.isTwoTariff) {
                     tariffNightInput.text.toString().replace(',', '.').toDoubleOrNull()
                 } else null
-
                 viewModel.updateMeter(meter.copy(tariff = tariff, tariffNight = tariffNight))
             }
             .setNegativeButton("Отмена", null)
@@ -296,24 +298,14 @@ class MeterDetailActivity : AppCompatActivity() {
                     val day = valueDayInput.text.toString().replace(',', '.').toDoubleOrNull()
                     val night = valueNightInput.text.toString().replace(',', '.').toDoubleOrNull()
                     if (day != null && night != null) {
-                        if (existing == null) {
-                            viewModel.addReading(date, null, day, night)
-                        } else {
-                            viewModel.updateReading(
-                                existing.copy(date = date, value = null, valueDay = day, valueNight = night)
-                            )
-                        }
+                        if (existing == null) viewModel.addReading(date, null, day, night)
+                        else viewModel.updateReading(existing.copy(date = date, value = null, valueDay = day, valueNight = night))
                     }
                 } else {
                     val value = valueInput.text.toString().replace(',', '.').toDoubleOrNull()
                     if (value != null) {
-                        if (existing == null) {
-                            viewModel.addReading(date, value, null, null)
-                        } else {
-                            viewModel.updateReading(
-                                existing.copy(date = date, value = value, valueDay = null, valueNight = null)
-                            )
-                        }
+                        if (existing == null) viewModel.addReading(date, value, null, null)
+                        else viewModel.updateReading(existing.copy(date = date, value = value, valueDay = null, valueNight = null))
                     }
                 }
             }
@@ -342,16 +334,12 @@ class MeterDetailActivity : AppCompatActivity() {
                     if (r.value != null && prev?.value != null) {
                         val diff = r.value - prev.value
                         consumption = "%.2f".format(diff).replace(',', '.')
-                        if (meter.tariff != null) {
-                            cost = "%.2f".format(diff * meter.tariff).replace(',', '.')
-                        }
+                        if (meter.tariff != null) cost = "%.2f".format(diff * meter.tariff).replace(',', '.')
                     } else if (r.valueDay != null && r.valueNight != null && prev?.valueDay != null && prev.valueNight != null) {
                         val diffDay = r.valueDay - prev.valueDay
                         val diffNight = r.valueNight - prev.valueNight
                         consumption = "День: %.2f, Ночь: %.2f".format(diffDay, diffNight).replace(',', '.')
-                        if (meter.tariff != null && meter.tariffNight != null) {
-                            cost = "%.2f".format(diffDay * meter.tariff + diffNight * meter.tariffNight).replace(',', '.')
-                        }
+                        if (meter.tariff != null && meter.tariffNight != null) cost = "%.2f".format(diffDay * meter.tariff + diffNight * meter.tariffNight).replace(',', '.')
                     }
 
                     writer.write("$dateStr;${r.value ?: ""};${r.valueDay ?: ""};${r.valueNight ?: ""};$consumption;$cost\n")
@@ -360,7 +348,6 @@ class MeterDetailActivity : AppCompatActivity() {
             }
             android.widget.Toast.makeText(this, "Файл сохранён!", android.widget.Toast.LENGTH_LONG).show()
         } catch (e: Exception) {
-            android.util.Log.e("CSV", "Ошибка экспорта", e)
             android.widget.Toast.makeText(this, "Ошибка: ${e.message}", android.widget.Toast.LENGTH_LONG).show()
         }
     }

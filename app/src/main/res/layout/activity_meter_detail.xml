@@ -21,12 +21,28 @@
             android:padding="16dp"
             android:paddingTop="56dp">
 
-            <TextView
-                android:id="@+id/meterNameText"
+            <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:textSize="22sp"
-                android:textStyle="bold" />
+                android:orientation="horizontal"
+                android:gravity="center_vertical">
+
+                <TextView
+                    android:id="@+id/meterNameText"
+                    android:layout_width="0dp"
+                    android:layout_weight="1"
+                    android:layout_height="wrap_content"
+                    android:textSize="22sp"
+                    android:textStyle="bold" />
+
+                <ImageButton
+                    android:id="@+id/menuButton"
+                    android:layout_width="48dp"
+                    android:layout_height="48dp"
+                    android:src="@android:drawable/ic_menu_more"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    app:tint="#757575" />
+            </LinearLayout>
 
             <TextView
                 android:id="@+id/meterTypeText"
@@ -47,36 +63,8 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:textSize="16sp"
-                android:layout_marginTop="4dp" />
-
-            <!-- Три кнопки аккуратно друг под другом -->
-            <Button
-                android:id="@+id/backButton"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="← Назад"
-                android:layout_marginTop="12dp" />
-
-            <Button
-                android:id="@+id/tariffButton"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="Изменить тариф"
-                android:layout_marginTop="8dp" />
-
-            <Button
-                android:id="@+id/exportButton"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="Экспорт в CSV"
-                android:layout_marginTop="8dp" />
-
-            <Button
-                android:id="@+id/importButton"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="Импорт из CSV"
-                android:layout_marginTop="8dp" />
+                android:layout_marginTop="4dp"
+                android:layout_marginBottom="16dp" />
 
         </LinearLayout>
     </ScrollView>

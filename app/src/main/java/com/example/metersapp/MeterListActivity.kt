@@ -47,10 +47,6 @@ class MeterListActivity : AppCompatActivity() {
         // Название объекта
         findViewById<TextView>(R.id.objectNameText).text = objectName
 
-        // Кнопка «Назад»
-        findViewById<Button>(R.id.backButton).setOnClickListener {
-            finish()
-        }
 
         val recyclerView = findViewById<RecyclerView>(R.id.metersRecyclerView)
         val emptyText = findViewById<TextView>(R.id.emptyText)
