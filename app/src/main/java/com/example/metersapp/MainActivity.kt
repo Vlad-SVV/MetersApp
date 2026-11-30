@@ -27,7 +27,7 @@ class MainActivity : AppCompatActivity() {
         setContentView(R.layout.activity_main)
 
         settings = AppSettings(this)
-
+/*
 // СЕКРЕТНЫЙ ПЕРЕКЛЮЧАТЕЛЬ (зажать на 3 секунды)
         val handler = android.os.Handler(android.os.Looper.getMainLooper())
         val proRunnable = Runnable {
@@ -53,6 +53,8 @@ class MainActivity : AppCompatActivity() {
                 else -> false
             }
         }
+
+ */
 
         val recyclerView = findViewById<RecyclerView>(R.id.objectsRecyclerView)
         val addButton = findViewById<Button>(R.id.addObjectButton)
@@ -85,6 +87,7 @@ class MainActivity : AppCompatActivity() {
             showAddEditObjectDialog(null)
         }
     }
+
 
     /** Диалог «Что сделать?» при долгом нажатии */
     private fun showObjectActionsDialog(obj: MeterObject) {

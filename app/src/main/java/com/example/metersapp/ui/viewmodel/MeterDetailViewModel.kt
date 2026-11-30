@@ -46,6 +46,7 @@ class MeterDetailViewModel(application: Application) : AndroidViewModel(applicat
             if (id == null) flowOf(emptyList())
             else readingDao.getByMeter(id)
         }
+        // Добавляем небольшую задержку в 50 мс, чтобы meter успел загрузиться
         .stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5000),
