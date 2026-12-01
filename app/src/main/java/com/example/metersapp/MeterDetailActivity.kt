@@ -63,7 +63,6 @@ class MeterDetailActivity : AppCompatActivity() {
 
         meterId = intent.getLongExtra(EXTRA_METER_ID, 0)
 
-        // НАШЕ НОВОЕ МЕНЮ "ТРИ ТОЧКИ"
         findViewById<ImageButton>(R.id.menuButton).setOnClickListener { view ->
             val popup = PopupMenu(this, view)
             popup.menu.add(0, 1, 0, "Изменить тариф")
@@ -72,10 +71,7 @@ class MeterDetailActivity : AppCompatActivity() {
 
             popup.setOnMenuItemClickListener { item ->
                 when (item.itemId) {
-                    1 -> {
-                        showTariffDialog()
-                        true
-                    }
+                    1 -> { showTariffDialog(); true }
                     2 -> {
                         val meter = currentMeter
                         if (meter != null) {
@@ -86,10 +82,7 @@ class MeterDetailActivity : AppCompatActivity() {
                         }
                         true
                     }
-                    3 -> {
-                        openCsvLauncher.launch(arrayOf("text/csv", "text/comma-separated-values", "application/csv", "text/plain", "*/*"))
-                        true
-                    }
+                    3 -> { openCsvLauncher.launch(arrayOf("text/csv", "text/comma-separated-values", "application/csv", "text/plain", "*/*")); true }
                     else -> false
                 }
             }
@@ -141,31 +134,23 @@ class MeterDetailActivity : AppCompatActivity() {
             }
         }
 
-        addReadingButton.setOnClickListener {
-            showReadingDialog(null)
-        }
+        addReadingButton.setOnClickListener { showReadingDialog(null) }
     }
 
     private fun bindMeterInfo(meter: Meter) {
         val dateFormat = SimpleDateFormat("dd.MM.yyyy", Locale.getDefault())
-
         findViewById<TextView>(R.id.meterNameText).text = meter.name
         findViewById<TextView>(R.id.meterTypeText).text = when (meter.type) {
             MeterType.COLD_WATER -> "Холодная вода"
             MeterType.HOT_WATER -> "Горячая вода"
-            MeterType.ELECTRICITY ->
-                if (meter.isTwoTariff) "Электро (день/ночь)" else "Электроэнергия"
+            MeterType.ELECTRICITY -> if (meter.isTwoTariff) "Электро (день/ночь)" else "Электроэнергия"
         }
         findViewById<TextView>(R.id.meterSerialText).text = "Заводской №: ${meter.serialNumber}"
 
         val verificationTextView = findViewById<TextView>(R.id.meterVerificationText)
-        val verificationEndDate = Date(meter.verificationEndDate)
-        val verificationStartDate = Date(meter.verificationDate)
-
         val currentTime = System.currentTimeMillis()
         val thirtyDaysInMillis = 30L * 24 * 60 * 60 * 1000
-
-        val text = "Поверка: ${dateFormat.format(verificationStartDate)} — ${dateFormat.format(verificationEndDate)}"
+        val text = "Поверка: ${dateFormat.format(Date(meter.verificationDate))} — ${dateFormat.format(Date(meter.verificationEndDate))}"
 
         when {
             meter.verificationEndDate < currentTime -> {
@@ -185,32 +170,23 @@ class MeterDetailActivity : AppCompatActivity() {
 
     private fun showReadingActionsDialog(reading: Reading) {
         val options = arrayOf("Редактировать", "Удалить")
-        AlertDialog.Builder(this)
-            .setTitle("Показание")
+        AlertDialog.Builder(this).setTitle("Показание")
             .setItems(options) { _, which ->
                 when (which) {
                     0 -> showReadingDialog(reading)
                     1 -> confirmDelete(reading)
                 }
-            }
-            .show()
+            }.show()
     }
 
     private fun confirmDelete(reading: Reading) {
-        AlertDialog.Builder(this)
-            .setTitle("Удалить показание?")
-            .setMessage("Это действие нельзя отменить.")
-            .setPositiveButton("Удалить") { _, _ ->
-                viewModel.deleteReading(reading)
-            }
-            .setNegativeButton("Отмена", null)
-            .show()
+        AlertDialog.Builder(this).setTitle("Удалить показание?").setMessage("Это действие нельзя отменить.")
+            .setPositiveButton("Удалить") { _, _ -> viewModel.deleteReading(reading) }
+            .setNegativeButton("Отмена", null).show()
     }
 
     private fun showTariffDialog() {
-        val meter = currentMeter
-        if (meter == null) return
-
+        val meter = currentMeter ?: return
         val dialogView = layoutInflater.inflate(R.layout.dialog_tariff, null)
         val tariffInput = dialogView.findViewById<EditText>(R.id.tariffInput)
         val tariffNightInput = dialogView.findViewById<EditText>(R.id.tariffNightInput)
@@ -223,18 +199,12 @@ class MeterDetailActivity : AppCompatActivity() {
             tariffNightInput.visibility = View.GONE
         }
 
-        AlertDialog.Builder(this)
-            .setTitle("Тариф")
-            .setView(dialogView)
+        AlertDialog.Builder(this).setTitle("Тариф").setView(dialogView)
             .setPositiveButton("Сохранить") { _, _ ->
                 val tariff = tariffInput.text.toString().replace(',', '.').toDoubleOrNull()
-                val tariffNight = if (meter.isTwoTariff) {
-                    tariffNightInput.text.toString().replace(',', '.').toDoubleOrNull()
-                } else null
+                val tariffNight = if (meter.isTwoTariff) tariffNightInput.text.toString().replace(',', '.').toDoubleOrNull() else null
                 viewModel.updateMeter(meter.copy(tariff = tariff, tariffNight = tariffNight))
-            }
-            .setNegativeButton("Отмена", null)
-            .show()
+            }.setNegativeButton("Отмена", null).show()
     }
 
     private fun showReadingDialog(existing: Reading?) {
@@ -244,7 +214,6 @@ class MeterDetailActivity : AppCompatActivity() {
         val valueInput = dialogView.findViewById<EditText>(R.id.valueInput)
         val valueDayInput = dialogView.findViewById<EditText>(R.id.valueDayInput)
         val valueNightInput = dialogView.findViewById<EditText>(R.id.valueNightInput)
-
         val dateFormat = SimpleDateFormat("dd.MM.yyyy", Locale.getDefault())
 
         if (meter.isTwoTariff) {
@@ -271,29 +240,16 @@ class MeterDetailActivity : AppCompatActivity() {
 
         dateInput.setOnClickListener {
             val calendar = Calendar.getInstance()
-            if (existing != null) {
-                calendar.timeInMillis = existing.date
-            }
+            if (existing != null) calendar.timeInMillis = existing.date
             DatePickerDialog(this, { _, year, month, day ->
-                val cal = Calendar.getInstance()
-                cal.set(year, month, day, 0, 0, 0)
-                cal.set(Calendar.MILLISECOND, 0)
+                val cal = Calendar.getInstance(); cal.set(year, month, day, 0, 0, 0); cal.set(Calendar.MILLISECOND, 0)
                 dateInput.setText(dateFormat.format(cal.time))
             }, calendar.get(Calendar.YEAR), calendar.get(Calendar.MONTH), calendar.get(Calendar.DAY_OF_MONTH)).show()
         }
 
-        val title = if (existing == null) "Новое показание" else "Редактировать показание"
-
-        AlertDialog.Builder(this)
-            .setTitle(title)
-            .setView(dialogView)
+        AlertDialog.Builder(this).setTitle(if (existing == null) "Новое показание" else "Редактировать показание").setView(dialogView)
             .setPositiveButton("Сохранить") { _, _ ->
-                val date = try {
-                    dateFormat.parse(dateInput.text.toString())?.time ?: System.currentTimeMillis()
-                } catch (e: Exception) {
-                    System.currentTimeMillis()
-                }
-
+                val date = try { dateFormat.parse(dateInput.text.toString())?.time ?: System.currentTimeMillis() } catch (e: Exception) { System.currentTimeMillis() }
                 if (meter.isTwoTariff) {
                     val day = valueDayInput.text.toString().replace(',', '.').toDoubleOrNull()
                     val night = valueNightInput.text.toString().replace(',', '.').toDoubleOrNull()
@@ -308,14 +264,12 @@ class MeterDetailActivity : AppCompatActivity() {
                         else viewModel.updateReading(existing.copy(date = date, value = value, valueDay = null, valueNight = null))
                     }
                 }
-            }
-            .setNegativeButton("Отмена", null)
-            .show()
+            }.setNegativeButton("Отмена", null).show()
     }
 
     private fun writeCsvToUri(uri: Uri) {
         val meter = currentMeter ?: return
-        val readings = adapter.getItems()
+        val readings = adapter.getItems() // Вот тут теперь ошибки не будет
         val dateFormat = SimpleDateFormat("dd.MM.yyyy", Locale.getDefault())
 
         try {
@@ -341,7 +295,6 @@ class MeterDetailActivity : AppCompatActivity() {
                         consumption = "День: %.2f, Ночь: %.2f".format(diffDay, diffNight).replace(',', '.')
                         if (meter.tariff != null && meter.tariffNight != null) cost = "%.2f".format(diffDay * meter.tariff + diffNight * meter.tariffNight).replace(',', '.')
                     }
-
                     writer.write("$dateStr;${r.value ?: ""};${r.valueDay ?: ""};${r.valueNight ?: ""};$consumption;$cost\n")
                 }
                 writer.flush()

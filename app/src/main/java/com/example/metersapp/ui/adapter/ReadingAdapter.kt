@@ -49,9 +49,15 @@ class ReadingAdapter(
         val previous = items.getOrNull(position + 1)
         holder.bind(item, previous)
         holder.itemView.setOnClickListener { onClick(item) }
-    }
 
-    fun getItems(): List<Reading> = items
+        // 🦓 ЛОГИКА ЗЕБРЫ 🦓
+        // Если позиция четная (0, 2, 4...) — красим в белый. Если нечетная — в светло-серый.
+        if (position % 2 == 0) {
+            holder.itemView.setBackgroundColor(android.graphics.Color.WHITE)
+        } else {
+            holder.itemView.setBackgroundColor(android.graphics.Color.parseColor("#F3F4F6"))
+        }
+    }
 
     override fun getItemCount(): Int = items.size
 
@@ -62,6 +68,12 @@ class ReadingAdapter(
 
         fun bind(reading: Reading, previous: Reading?) {
             dateText.text = dateFormat.format(Date(reading.date))
+
+            // Определяем единицу измерения в зависимости от типа счётчика
+            val unit = when (meterType) {
+                MeterType.COLD_WATER, MeterType.HOT_WATER -> "м³"
+                MeterType.ELECTRICITY -> "кВт·ч"
+            }
 
             val valueStr = when {
                 reading.value != null -> "${reading.value}"
@@ -74,18 +86,17 @@ class ReadingAdapter(
             val consumption = when {
                 reading.value != null && previous?.value != null -> {
                     val diff = reading.value - previous.value
-                    "Расход: %.2f".format(diff)
+                    "Расход: %.2f %s".format(diff, unit)
                 }
                 reading.valueDay != null && reading.valueNight != null &&
                         previous?.valueDay != null && previous.valueNight != null -> {
                     val diffDay = reading.valueDay - previous.valueDay
                     val diffNight = reading.valueNight - previous.valueNight
-                    "Расход: день %.2f, ночь %.2f".format(diffDay, diffNight)
+                    "Расход: день %.2f %s, ночь %.2f %s".format(diffDay, unit, diffNight, unit)
                 }
                 else -> null
             }
 
-            // Стоимость
             val cost = when {
                 reading.value != null && previous?.value != null && tariff != null -> {
                     val diff = reading.value - previous.value
@@ -103,10 +114,11 @@ class ReadingAdapter(
                 else -> null
             }
 
+            // Объединяем в две строки с помощью переноса \n
             val fullText = buildString {
                 if (consumption != null) append(consumption)
                 if (cost != null) {
-                    if (isNotEmpty()) append(" • ")
+                    if (isNotEmpty()) append("\n") // Перенос строки вместо точки
                     append(cost)
                 }
             }
@@ -115,4 +127,7 @@ class ReadingAdapter(
             consumptionText.visibility = if (fullText.isNotEmpty()) View.VISIBLE else View.GONE
         }
     }
+
+    // Метод для экспорта данных
+    fun getItems(): List<Reading> = items
 }
