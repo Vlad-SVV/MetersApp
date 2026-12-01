@@ -28,6 +28,12 @@ import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 
+import com.github.mikephil.charting.charts.LineChart
+import com.github.mikephil.charting.data.Entry
+import com.github.mikephil.charting.data.LineData
+import com.github.mikephil.charting.data.LineDataSet
+import com.github.mikephil.charting.components.XAxis
+
 class MeterDetailActivity : AppCompatActivity() {
 
     companion object {
@@ -128,6 +134,7 @@ class MeterDetailActivity : AppCompatActivity() {
                 val meter = currentMeter
                 if (meter != null) {
                     adapter.submitList(list, meter.type, meter.isTwoTariff, meter.tariff, meter.tariffNight)
+                    updateChart(list) // <--- ВОТ ЭТА СТРОКА
                 }
                 emptyText.visibility = if (list.isEmpty()) View.VISIBLE else View.GONE
                 recyclerView.visibility = if (list.isEmpty()) View.GONE else View.VISIBLE
@@ -135,6 +142,70 @@ class MeterDetailActivity : AppCompatActivity() {
         }
 
         addReadingButton.setOnClickListener { showReadingDialog(null) }
+
+        // Настройка графика
+        val chart = findViewById<LineChart>(R.id.consumptionChart)
+        chart.description.isEnabled = false // Убираем текст в углу
+        chart.legend.isEnabled = false      // Убираем легенду
+        chart.setTouchEnabled(false)        // Отключаем зум/скролл пальцем (чтобы не мешал листать)
+        chart.axisRight.isEnabled = false   // Убираем правую ось Y
+
+        // Настройка нижней оси (X)
+        val xAxis = chart.xAxis
+        xAxis.position = XAxis.XAxisPosition.BOTTOM
+        xAxis.setDrawGridLines(false)       // Убираем сетку по вертикали
+        xAxis.granularity = 1f
+
+        // Настройка левой оси (Y)
+        chart.axisLeft.setDrawGridLines(true)
+        chart.axisLeft.axisMinimum = 0f     // Расход не может быть отрицательным
+    }
+
+    private fun updateChart(readings: List<Reading>) {
+        val chart = findViewById<LineChart>(R.id.consumptionChart)
+        if (readings.size < 2) {
+            chart.clear()
+            chart.invalidate()
+            return
+        }
+
+        // Список readings приходит от новых к старым. Перевернем его, чтобы график шел слева направо (от старых к новым).
+        val chronologicalReadings = readings.reversed()
+        val entries = ArrayList<Entry>()
+
+        for (i in 1 until chronologicalReadings.size) {
+            val current = chronologicalReadings[i]
+            val previous = chronologicalReadings[i - 1]
+
+            var consumption = 0.0
+            if (current.value != null && previous.value != null) {
+                consumption = current.value - previous.value
+            } else if (current.valueDay != null && current.valueNight != null && previous.valueDay != null && previous.valueNight != null) {
+                // Для двухтарифного складываем день и ночь для общего графика
+                consumption = (current.valueDay - previous.valueDay) + (current.valueNight - previous.valueNight)
+            }
+
+            if (consumption >= 0) {
+                entries.add(Entry(i.toFloat(), consumption.toFloat()))
+            }
+        }
+
+        if (entries.isEmpty()) return
+
+        val dataSet = LineDataSet(entries, "Расход")
+        dataSet.color = android.graphics.Color.parseColor("#1976D2") // Синяя линия
+        dataSet.lineWidth = 3f
+        dataSet.setCircleColor(android.graphics.Color.parseColor("#1976D2"))
+        dataSet.circleRadius = 5f
+        dataSet.setDrawCircleHole(true)
+        dataSet.setDrawFilled(true) // Заливка под линией
+        dataSet.fillColor = android.graphics.Color.parseColor("#E3F2FD") // Нежно-голубая заливка (как зебра)
+        dataSet.fillAlpha = 255
+        dataSet.mode = LineDataSet.Mode.CUBIC_BEZIER // Плавные изгибы линии
+
+        chart.data = LineData(dataSet)
+        chart.animateY(1000) // Анимация появления
+        chart.invalidate() // Перерисовать
     }
 
     private fun bindMeterInfo(meter: Meter) {
