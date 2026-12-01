@@ -11,7 +11,8 @@ import androidx.room.PrimaryKey
 enum class MeterType {
     COLD_WATER,   // Холодная вода
     HOT_WATER,    // Горячая вода
-    ELECTRICITY   // Электроэнергия
+    ELECTRICITY,   // Электроэнергия
+    GAS            // Газ
 }
 
 /**

@@ -71,7 +71,7 @@ class ReadingAdapter(
 
             // Определяем единицу измерения в зависимости от типа счётчика
             val unit = when (meterType) {
-                MeterType.COLD_WATER, MeterType.HOT_WATER -> "м³"
+                MeterType.COLD_WATER, MeterType.HOT_WATER, MeterType.GAS -> "м³" // <-- Добавили GAS
                 MeterType.ELECTRICITY -> "кВт·ч"
             }
 

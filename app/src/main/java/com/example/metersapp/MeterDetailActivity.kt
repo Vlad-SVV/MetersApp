@@ -215,6 +215,7 @@ class MeterDetailActivity : AppCompatActivity() {
             MeterType.COLD_WATER -> "Холодная вода"
             MeterType.HOT_WATER -> "Горячая вода"
             MeterType.ELECTRICITY -> if (meter.isTwoTariff) "Электро (день/ночь)" else "Электроэнергия"
+            MeterType.GAS -> "Газ" // <-- Добавили
         }
         findViewById<TextView>(R.id.meterSerialText).text = "Заводской №: ${meter.serialNumber}"
 

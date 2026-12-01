@@ -127,7 +127,7 @@ class MeterListActivity : AppCompatActivity() {
         val tariffInput = dialogView.findViewById<EditText>(R.id.tariffInput)
         val tariffNightInput = dialogView.findViewById<EditText>(R.id.tariffNightInput)
 
-        val types = listOf("Холодная вода", "Горячая вода", "Электроэнергия")
+        val types = listOf("Холодная вода", "Горячая вода", "Электроэнергия", "Газ")
         val spinnerAdapter = ArrayAdapter(this, android.R.layout.simple_spinner_item, types)
         spinnerAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
         typeSpinner.adapter = spinnerAdapter
@@ -168,6 +168,7 @@ class MeterListActivity : AppCompatActivity() {
                 MeterType.COLD_WATER -> 0
                 MeterType.HOT_WATER -> 1
                 MeterType.ELECTRICITY -> 2
+                MeterType.GAS -> 3 // <--- ДОБАВИТЬ ВОТ ЭТУ СТРОКУ
             })
             nameInput.setText(existing.name)
             serialInput.setText(existing.serialNumber)
@@ -187,7 +188,8 @@ class MeterListActivity : AppCompatActivity() {
                 val type = when (typeSpinner.selectedItemPosition) {
                     0 -> MeterType.COLD_WATER
                     1 -> MeterType.HOT_WATER
-                    else -> MeterType.ELECTRICITY
+                    2 -> MeterType.ELECTRICITY
+                    else -> MeterType.GAS // <-- Добавили это
                 }
                 val name = nameInput.text.toString().trim()
                 val serial = serialInput.text.toString().trim()
