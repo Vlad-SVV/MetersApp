@@ -65,4 +65,15 @@ class MeterListViewModel(application: Application) : AndroidViewModel(applicatio
             )
         }
     }
+    fun updateMeter(meter: Meter) {
+        viewModelScope.launch {
+            meterDao.update(meter)
+        }
+    }
+
+    fun deleteMeter(meter: Meter) {
+        viewModelScope.launch {
+            meterDao.delete(meter)
+        }
+    }
 }

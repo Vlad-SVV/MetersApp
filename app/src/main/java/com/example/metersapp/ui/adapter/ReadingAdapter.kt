@@ -55,7 +55,7 @@ class ReadingAdapter(
         if (position % 2 == 0) {
             holder.itemView.setBackgroundColor(android.graphics.Color.WHITE)
         } else {
-            holder.itemView.setBackgroundColor(android.graphics.Color.parseColor("#F3F4F6"))
+            holder.itemView.setBackgroundColor(android.graphics.Color.parseColor("#E3F2FD"))
         }
     }
 
