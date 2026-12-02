@@ -34,6 +34,12 @@ import com.github.mikephil.charting.data.LineData
 import com.github.mikephil.charting.data.LineDataSet
 import com.github.mikephil.charting.components.XAxis
 
+import android.widget.ListView
+import android.widget.ArrayAdapter
+import android.widget.LinearLayout
+
+import com.example.metersapp.data.entity.Tariff
+
 class MeterDetailActivity : AppCompatActivity() {
 
     companion object {
@@ -73,13 +79,13 @@ class MeterDetailActivity : AppCompatActivity() {
 
         findViewById<ImageButton>(R.id.menuButton).setOnClickListener { view ->
             val popup = PopupMenu(this, view)
-            popup.menu.add(0, 1, 0, "Изменить тариф")
+            popup.menu.add(0, 1, 0, "История тарифов")
             popup.menu.add(0, 2, 1, "Экспорт в CSV")
             popup.menu.add(0, 3, 2, "Импорт из CSV")
 
             popup.setOnMenuItemClickListener { item ->
                 when (item.itemId) {
-                    1 -> { showTariffDialog(); true }
+                    1 -> { showTariffHistoryDialog(); true }
                     2 -> {
                         val meter = currentMeter
                         if (meter != null) {
@@ -124,7 +130,9 @@ class MeterDetailActivity : AppCompatActivity() {
                     currentMeter = it
                     bindMeterInfo(it)
                     val currentList = viewModel.readings.value
-                    adapter.submitList(currentList, it.type, it.isTwoTariff, it.tariff, it.tariffNight)
+                    // БЫЛО: adapter.submitList(currentList, it.type, it.isTwoTariff, it.tariff, it.tariffNight)
+                    // СТАЛО:
+                    adapter.submitList(currentList, it.type, it.isTwoTariff, viewModel.tariffs.value)
                     emptyText.visibility = if (currentList.isEmpty()) View.VISIBLE else View.GONE
                     recyclerView.visibility = if (currentList.isEmpty()) View.GONE else View.VISIBLE
                 }
@@ -135,11 +143,25 @@ class MeterDetailActivity : AppCompatActivity() {
             viewModel.readings.collect { list ->
                 val meter = currentMeter
                 if (meter != null) {
-                    adapter.submitList(list, meter.type, meter.isTwoTariff, meter.tariff, meter.tariffNight)
-                    updateChart(list) // <--- ВОТ ЭТА СТРОКА
+                    // БЫЛО: adapter.submitList(list, meter.type, meter.isTwoTariff, meter.tariff, meter.tariffNight)
+                    // СТАЛО:
+                    adapter.submitList(list, meter.type, meter.isTwoTariff, viewModel.tariffs.value)
+                    updateChart(list, viewModel.tariffs.value)
                 }
                 emptyText.visibility = if (list.isEmpty()) View.VISIBLE else View.GONE
                 recyclerView.visibility = if (list.isEmpty()) View.GONE else View.VISIBLE
+            }
+        }
+
+        // Слушаем изменения тарифов, чтобы пересчитывать стоимость
+        lifecycleScope.launch {
+            viewModel.tariffs.collect { tariffsList ->
+                val meter = currentMeter
+                if (meter != null) {
+                    val currentList = viewModel.readings.value
+                    adapter.submitList(currentList, meter.type, meter.isTwoTariff, tariffsList)
+                    updateChart(currentList, viewModel.tariffs.value)
+                }
             }
         }
 
@@ -163,7 +185,8 @@ class MeterDetailActivity : AppCompatActivity() {
         chart.axisLeft.axisMinimum = 0f     // Расход не может быть отрицательным
     }
 
-    private fun updateChart(readings: List<Reading>) {
+
+    private fun updateChart(readings: List<Reading>, currentTariffs: List<Tariff>) {
         val chart = findViewById<com.github.mikephil.charting.charts.LineChart>(R.id.consumptionChart)
         val totalConsText = findViewById<TextView>(R.id.totalConsumptionText)
         val totalCostText = findViewById<TextView>(R.id.totalCostText)
@@ -178,11 +201,9 @@ class MeterDetailActivity : AppCompatActivity() {
             return
         }
 
-        // Переворачиваем список (от старых к новым)
         val chronologicalReadings = readings.reversed()
         val entries = ArrayList<com.github.mikephil.charting.data.Entry>()
 
-        // Переменные для подсчета итогов
         var totalConsumption = 0.0
         var totalCost = 0.0
         var totalDayConsumption = 0.0
@@ -192,22 +213,25 @@ class MeterDetailActivity : AppCompatActivity() {
             val current = chronologicalReadings[i]
             val previous = chronologicalReadings[i - 1]
 
+            val applicableTariff = currentTariffs.filter { it.dateFrom <= current.date }.maxByOrNull { it.dateFrom }
+
             var consumption = 0.0
             if (current.value != null && previous.value != null) {
                 consumption = current.value - previous.value
-                if (consumption >= 0) {
+                if (consumption >= 0) { // <-- Защита от минуса
                     totalConsumption += consumption
-                    // Считаем стоимость за этот период
-                    totalCost += consumption * (meter.tariff ?: 0.0)
+                    if (applicableTariff != null) totalCost += consumption * applicableTariff.rate
                 }
             } else if (current.valueDay != null && current.valueNight != null && previous.valueDay != null && previous.valueNight != null) {
                 val diffDay = current.valueDay - previous.valueDay
                 val diffNight = current.valueNight - previous.valueNight
 
-                if (diffDay >= 0 && diffNight >= 0) {
+                if (diffDay >= 0 && diffNight >= 0) { // <-- Защита от минуса
                     consumption = diffDay + diffNight
-                    totalDayConsumption += diffDay
-                    totalNightConsumption += diffNight
+                    totalConsumption += consumption
+                    if (applicableTariff != null && applicableTariff.rateNight != null) {
+                        totalCost += (diffDay * applicableTariff.rate) + (diffNight * applicableTariff.rateNight)
+                    }
                 }
             }
 
@@ -216,20 +240,11 @@ class MeterDetailActivity : AppCompatActivity() {
             }
         }
 
-        // Для двухтарифного считаем стоимость отдельно по тарифам
-        if (meter.isTwoTariff) {
-            totalCost = (totalDayConsumption * (meter.tariff ?: 0.0)) + (totalNightConsumption * (meter.tariffNight ?: 0.0))
-        }
-
-        // Форматируем единицы измерения
         val unit = when (meter.type) {
-            com.example.metersapp.data.entity.MeterType.COLD_WATER,
-            com.example.metersapp.data.entity.MeterType.HOT_WATER,
-            com.example.metersapp.data.entity.MeterType.GAS -> "м³"
-            com.example.metersapp.data.entity.MeterType.ELECTRICITY -> "кВт·ч"
+            MeterType.COLD_WATER, MeterType.HOT_WATER, MeterType.GAS -> "м³"
+            MeterType.ELECTRICITY -> "кВт·ч"
         }
 
-        // Выводим итоги на экран
         totalsLayout.visibility = android.view.View.VISIBLE
         totalConsText.text = "Общий расход: %.2f %s".format(totalConsumption, unit)
         totalCostText.text = "Общая стоимость: %.2f руб.".format(totalCost)
@@ -288,6 +303,89 @@ class MeterDetailActivity : AppCompatActivity() {
         }
     }
 
+    private fun showTariffHistoryDialog() {
+        val view = layoutInflater.inflate(R.layout.dialog_tariff_history, null)
+        val listView = view.findViewById<ListView>(R.id.tariffsListView)
+        val dateFormat = SimpleDateFormat("dd.MM.yyyy", Locale.getDefault())
+
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("История тарифов")
+            .setView(view)
+            .setPositiveButton("Добавить") { _, _ -> showAddTariffDialog() }
+            .setNegativeButton("Закрыть", null)
+            .create()
+
+        // Подписываемся на обновления тарифов
+        lifecycleScope.launch {
+            viewModel.tariffs.collect { list ->
+                val displayList = list.map {
+                    val nightStr = if (it.rateNight != null) ", ночь: ${it.rateNight}" else ""
+                    "С ${dateFormat.format(Date(it.dateFrom))}: ${it.rate} руб.$nightStr"
+                }
+                val adapter = ArrayAdapter(this@MeterDetailActivity, android.R.layout.simple_list_item_1, displayList)
+                listView.adapter = adapter
+
+                listView.setOnItemClickListener { _, _, position, _ ->
+                    val selected = list[position]
+                    AlertDialog.Builder(this@MeterDetailActivity)
+                        .setTitle("Удалить тариф?")
+                        .setMessage(displayList[position])
+                        .setPositiveButton("Удалить") { _, _ -> viewModel.deleteTariff(selected) }
+                        .setNegativeButton("Отмена", null)
+                        .show()
+                }
+            }
+        }
+        dialog.show()
+    }
+
+    private fun showAddTariffDialog() {
+        val meter = currentMeter ?: return
+        val dialogView = layoutInflater.inflate(R.layout.dialog_tariff, null)
+        val tariffInput = dialogView.findViewById<EditText>(R.id.tariffInput)
+        val tariffNightInput = dialogView.findViewById<EditText>(R.id.tariffNightInput)
+
+        // Нам нужна дата начала действия тарифа.
+        // Для простоты переиспользуем dateInput из dialog_add_reading? Нет, давайте добавим EditText программно или создадим новый layout.
+        // Создадим программно, чтобы не плодить файлы:
+        val dateInput = EditText(this)
+        dateInput.hint = "Дата начала действия (ДД.ММ.ГГГГ)"
+        dateInput.isFocusable = false
+        dateInput.setText(SimpleDateFormat("dd.MM.yyyy", Locale.getDefault()).format(Date()))
+
+        val layout = dialogView as LinearLayout
+        layout.addView(dateInput, 0) // Добавляем дату в самое начало формы
+
+        dateInput.setOnClickListener {
+            val calendar = Calendar.getInstance()
+            DatePickerDialog(this, { _, year, month, day ->
+                val cal = Calendar.getInstance(); cal.set(year, month, day, 0, 0, 0); cal.set(Calendar.MILLISECOND, 0)
+                dateInput.setText(SimpleDateFormat("dd.MM.yyyy", Locale.getDefault()).format(cal.time))
+            }, calendar.get(Calendar.YEAR), calendar.get(Calendar.MONTH), calendar.get(Calendar.DAY_OF_MONTH)).show()
+        }
+
+        if (meter.isTwoTariff) {
+            tariffNightInput.visibility = View.VISIBLE
+        } else {
+            tariffNightInput.visibility = View.GONE
+        }
+
+        AlertDialog.Builder(this)
+            .setTitle("Новый тариф")
+            .setView(dialogView)
+            .setPositiveButton("Сохранить") { _, _ ->
+                val dateStr = dateInput.text.toString()
+                val date = try { SimpleDateFormat("dd.MM.yyyy", Locale.getDefault()).parse(dateStr)?.time } catch (e: Exception) { null }
+                val rate = tariffInput.text.toString().replace(',', '.').toDoubleOrNull()
+                val rateNight = if (meter.isTwoTariff) tariffNightInput.text.toString().replace(',', '.').toDoubleOrNull() else null
+
+                if (date != null && rate != null) {
+                    viewModel.addTariff(date, rate, rateNight)
+                }
+            }
+            .setNegativeButton("Отмена", null)
+            .show()
+    }
     private fun showReadingActionsDialog(reading: Reading) {
         val options = arrayOf("Редактировать", "Удалить")
         AlertDialog.Builder(this).setTitle("Показание")

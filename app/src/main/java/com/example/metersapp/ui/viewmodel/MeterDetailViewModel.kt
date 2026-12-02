@@ -21,12 +21,15 @@ import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
 import java.util.Locale
 
+import com.example.metersapp.data.entity.Tariff
+
 @OptIn(ExperimentalCoroutinesApi::class)
 class MeterDetailViewModel(application: Application) : AndroidViewModel(application) {
 
     private val db = AppDatabase.getInstance(application)
     private val meterDao = db.meterDao()
     private val readingDao = db.readingDao()
+    private val tariffDao = db.tariffDao()
 
     private val meterIdFlow = MutableStateFlow<Long?>(null)
 
@@ -47,6 +50,17 @@ class MeterDetailViewModel(application: Application) : AndroidViewModel(applicat
             else readingDao.getByMeter(id)
         }
         // Добавляем небольшую задержку в 50 мс, чтобы meter успел загрузиться
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5000),
+            initialValue = emptyList()
+        )
+
+    val tariffs: StateFlow<List<Tariff>> = meterIdFlow
+        .flatMapLatest { id ->
+            if (id == null) flowOf(emptyList())
+            else tariffDao.getByMeter(id)
+        }
         .stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5000),
@@ -145,5 +159,18 @@ class MeterDetailViewModel(application: Application) : AndroidViewModel(applicat
 
     fun clearImportStatus() {
         _importStatus.value = null
+    }
+
+    fun addTariff(dateFrom: Long, rate: Double, rateNight: Double?) {
+        val meterId = meterIdFlow.value ?: return
+        viewModelScope.launch {
+            tariffDao.insert(Tariff(meterId = meterId, dateFrom = dateFrom, rate = rate, rateNight = rateNight))
+        }
+    }
+
+    fun deleteTariff(tariff: Tariff) {
+        viewModelScope.launch {
+            tariffDao.delete(tariff)
+        }
     }
 }

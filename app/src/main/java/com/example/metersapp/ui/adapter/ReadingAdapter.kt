@@ -8,6 +8,7 @@ import androidx.recyclerview.widget.RecyclerView
 import com.example.metersapp.R
 import com.example.metersapp.data.entity.MeterType
 import com.example.metersapp.data.entity.Reading
+import com.example.metersapp.data.entity.Tariff
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -19,22 +20,19 @@ class ReadingAdapter(
     private var items: List<Reading> = emptyList()
     private var meterType: MeterType = MeterType.COLD_WATER
     private var isTwoTariff: Boolean = false
-    private var tariff: Double? = null
-    private var tariffNight: Double? = null
+    private var tariffs: List<Tariff> = emptyList()
     private val dateFormat = SimpleDateFormat("dd.MM.yyyy", Locale.getDefault())
 
     fun submitList(
         newItems: List<Reading>,
         type: MeterType,
         twoTariff: Boolean,
-        tariff: Double?,
-        tariffNight: Double?
+        tariffsList: List<Tariff>
     ) {
         items = newItems
         meterType = type
         isTwoTariff = twoTariff
-        this.tariff = tariff
-        this.tariffNight = tariffNight
+        this.tariffs = tariffsList
         notifyDataSetChanged()
     }
 
@@ -50,12 +48,13 @@ class ReadingAdapter(
         holder.bind(item, previous)
         holder.itemView.setOnClickListener { onClick(item) }
 
-        // 🦓 ЛОГИКА ЗЕБРЫ 🦓
-        // Если позиция четная (0, 2, 4...) — красим в белый. Если нечетная — в светло-серый.
+        // Зебра (адаптированная под темную тему)
+        val typedValue = android.util.TypedValue()
+        holder.itemView.context.theme.resolveAttribute(android.R.attr.windowBackground, typedValue, true)
         if (position % 2 == 0) {
-            holder.itemView.setBackgroundColor(android.graphics.Color.WHITE)
+            holder.itemView.setBackgroundColor(typedValue.data)
         } else {
-            holder.itemView.setBackgroundColor(android.graphics.Color.parseColor("#E3F2FD"))
+            holder.itemView.setBackgroundColor(android.graphics.Color.parseColor("#15808080"))
         }
     }
 
@@ -69,9 +68,8 @@ class ReadingAdapter(
         fun bind(reading: Reading, previous: Reading?) {
             dateText.text = dateFormat.format(Date(reading.date))
 
-            // Определяем единицу измерения в зависимости от типа счётчика
             val unit = when (meterType) {
-                MeterType.COLD_WATER, MeterType.HOT_WATER, MeterType.GAS -> "м³" // <-- Добавили GAS
+                MeterType.COLD_WATER, MeterType.HOT_WATER, MeterType.GAS -> "м³"
                 MeterType.ELECTRICITY -> "кВт·ч"
             }
 
@@ -83,42 +81,47 @@ class ReadingAdapter(
             }
             valueText.text = valueStr
 
+            val applicableTariff = tariffs.filter { it.dateFrom <= reading.date }.maxByOrNull { it.dateFrom }
+
             val consumption = when {
                 reading.value != null && previous?.value != null -> {
                     val diff = reading.value - previous.value
-                    "Расход: %.2f %s".format(diff, unit)
+                    if (diff >= 0) "Расход: %.2f %s".format(diff, unit)
+                    else "Ошибка ввода: меньше пред. (%s)".format(previous.value)
                 }
                 reading.valueDay != null && reading.valueNight != null &&
                         previous?.valueDay != null && previous.valueNight != null -> {
                     val diffDay = reading.valueDay - previous.valueDay
                     val diffNight = reading.valueNight - previous.valueNight
-                    "Расход: день %.2f %s, ночь %.2f %s".format(diffDay, unit, diffNight, unit)
+                    if (diffDay >= 0 && diffNight >= 0) "Расход: день %.2f %s, ночь %.2f %s".format(diffDay, unit, diffNight, unit)
+                    else "Ошибка ввода: показания уменьшились"
                 }
                 else -> null
             }
 
             val cost = when {
-                reading.value != null && previous?.value != null && tariff != null -> {
+                reading.value != null && previous?.value != null && applicableTariff != null -> {
                     val diff = reading.value - previous.value
-                    val sum = diff * tariff!!
-                    "Стоимость: %.2f руб.".format(sum)
+                    if (diff >= 0) "Стоимость: %.2f руб.".format(diff * applicableTariff.rate)
+                    else null
                 }
                 reading.valueDay != null && reading.valueNight != null &&
                         previous?.valueDay != null && previous.valueNight != null &&
-                        tariff != null && tariffNight != null -> {
+                        applicableTariff != null && applicableTariff.rateNight != null -> {
                     val diffDay = reading.valueDay - previous.valueDay
                     val diffNight = reading.valueNight - previous.valueNight
-                    val sum = diffDay * tariff!! + diffNight * tariffNight!!
-                    "Стоимость: %.2f руб.".format(sum)
+                    if (diffDay >= 0 && diffNight >= 0) {
+                        val sum = diffDay * applicableTariff.rate + diffNight * applicableTariff.rateNight
+                        "Стоимость: %.2f руб.".format(sum)
+                    } else null
                 }
                 else -> null
             }
 
-            // Объединяем в две строки с помощью переноса \n
             val fullText = buildString {
                 if (consumption != null) append(consumption)
                 if (cost != null) {
-                    if (isNotEmpty()) append("\n") // Перенос строки вместо точки
+                    if (isNotEmpty()) append("\n")
                     append(cost)
                 }
             }
@@ -128,6 +131,5 @@ class ReadingAdapter(
         }
     }
 
-    // Метод для экспорта данных
     fun getItems(): List<Reading> = items
 }
