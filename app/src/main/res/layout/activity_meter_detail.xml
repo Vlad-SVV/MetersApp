@@ -73,6 +73,37 @@
                 android:layout_marginTop="16dp"
                 android:layout_marginBottom="16dp" />
 
+            <!-- Блок с итогами под графиком -->
+            <LinearLayout
+                android:id="@+id/totalsLayout"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:background="#F8F9FA"
+                android:padding="12dp"
+                android:layout_marginBottom="16dp">
+
+                <TextView
+                    android:id="@+id/totalConsumptionText"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:textSize="16sp"
+                    android:textStyle="bold"
+                    android:textColor="#212121"
+                    android:text="Общий расход: 0 м³" />
+
+                <TextView
+                    android:id="@+id/totalCostText"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:textSize="16sp"
+                    android:textStyle="bold"
+                    android:textColor="#1976D2"
+                    android:layout_marginTop="4dp"
+                    android:text="Общая стоимость: 0.00 руб." />
+
+            </LinearLayout>
+
         </LinearLayout>
     </ScrollView>
 

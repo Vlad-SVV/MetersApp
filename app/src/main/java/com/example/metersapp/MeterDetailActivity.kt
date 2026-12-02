@@ -162,16 +162,29 @@ class MeterDetailActivity : AppCompatActivity() {
     }
 
     private fun updateChart(readings: List<Reading>) {
-        val chart = findViewById<LineChart>(R.id.consumptionChart)
+        val chart = findViewById<com.github.mikephil.charting.charts.LineChart>(R.id.consumptionChart)
+        val totalConsText = findViewById<TextView>(R.id.totalConsumptionText)
+        val totalCostText = findViewById<TextView>(R.id.totalCostText)
+        val totalsLayout = findViewById<android.view.View>(R.id.totalsLayout)
+        val meter = currentMeter ?: return
+
         if (readings.size < 2) {
             chart.clear()
+            chart.setNoDataText("Добавьте больше показаний для графика")
             chart.invalidate()
+            totalsLayout.visibility = android.view.View.GONE
             return
         }
 
-        // Список readings приходит от новых к старым. Перевернем его, чтобы график шел слева направо (от старых к новым).
+        // Переворачиваем список (от старых к новым)
         val chronologicalReadings = readings.reversed()
-        val entries = ArrayList<Entry>()
+        val entries = ArrayList<com.github.mikephil.charting.data.Entry>()
+
+        // Переменные для подсчета итогов
+        var totalConsumption = 0.0
+        var totalCost = 0.0
+        var totalDayConsumption = 0.0
+        var totalNightConsumption = 0.0
 
         for (i in 1 until chronologicalReadings.size) {
             val current = chronologicalReadings[i]
@@ -180,32 +193,65 @@ class MeterDetailActivity : AppCompatActivity() {
             var consumption = 0.0
             if (current.value != null && previous.value != null) {
                 consumption = current.value - previous.value
+                if (consumption >= 0) {
+                    totalConsumption += consumption
+                    // Считаем стоимость за этот период
+                    totalCost += consumption * (meter.tariff ?: 0.0)
+                }
             } else if (current.valueDay != null && current.valueNight != null && previous.valueDay != null && previous.valueNight != null) {
-                // Для двухтарифного складываем день и ночь для общего графика
-                consumption = (current.valueDay - previous.valueDay) + (current.valueNight - previous.valueNight)
+                val diffDay = current.valueDay - previous.valueDay
+                val diffNight = current.valueNight - previous.valueNight
+
+                if (diffDay >= 0 && diffNight >= 0) {
+                    consumption = diffDay + diffNight
+                    totalDayConsumption += diffDay
+                    totalNightConsumption += diffNight
+                }
             }
 
             if (consumption >= 0) {
-                entries.add(Entry(i.toFloat(), consumption.toFloat()))
+                entries.add(com.github.mikephil.charting.data.Entry(i.toFloat(), consumption.toFloat()))
             }
         }
 
-        if (entries.isEmpty()) return
+        // Для двухтарифного считаем стоимость отдельно по тарифам
+        if (meter.isTwoTariff) {
+            totalCost = (totalDayConsumption * (meter.tariff ?: 0.0)) + (totalNightConsumption * (meter.tariffNight ?: 0.0))
+        }
 
-        val dataSet = LineDataSet(entries, "Расход")
-        dataSet.color = android.graphics.Color.parseColor("#1976D2") // Синяя линия
+        // Форматируем единицы измерения
+        val unit = when (meter.type) {
+            com.example.metersapp.data.entity.MeterType.COLD_WATER,
+            com.example.metersapp.data.entity.MeterType.HOT_WATER,
+            com.example.metersapp.data.entity.MeterType.GAS -> "м³"
+            com.example.metersapp.data.entity.MeterType.ELECTRICITY -> "кВт·ч"
+        }
+
+        // Выводим итоги на экран
+        totalsLayout.visibility = android.view.View.VISIBLE
+        totalConsText.text = "Общий расход: %.2f %s".format(totalConsumption, unit)
+        totalCostText.text = "Общая стоимость: %.2f руб.".format(totalCost)
+
+        if (entries.isEmpty()) {
+            chart.clear()
+            chart.invalidate()
+            return
+        }
+
+        val dataSet = com.github.mikephil.charting.data.LineDataSet(entries, "Расход")
+        dataSet.color = android.graphics.Color.parseColor("#1976D2")
         dataSet.lineWidth = 3f
         dataSet.setCircleColor(android.graphics.Color.parseColor("#1976D2"))
         dataSet.circleRadius = 5f
         dataSet.setDrawCircleHole(true)
-        dataSet.setDrawFilled(true) // Заливка под линией
-        dataSet.fillColor = android.graphics.Color.parseColor("#E3F2FD") // Нежно-голубая заливка (как зебра)
+        dataSet.setDrawFilled(true)
+        dataSet.fillColor = android.graphics.Color.parseColor("#E3F2FD")
         dataSet.fillAlpha = 255
-        dataSet.mode = LineDataSet.Mode.CUBIC_BEZIER // Плавные изгибы линии
+        dataSet.mode = com.github.mikephil.charting.data.LineDataSet.Mode.CUBIC_BEZIER
 
-        chart.data = LineData(dataSet)
-        chart.animateY(1000) // Анимация появления
-        chart.invalidate() // Перерисовать
+        chart.data = com.github.mikephil.charting.data.LineData(dataSet)
+        chart.animateY(1000)
+        chart.invalidate()
     }
 
     private fun bindMeterInfo(meter: Meter) {
