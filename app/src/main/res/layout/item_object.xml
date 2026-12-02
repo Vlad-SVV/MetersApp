@@ -15,7 +15,7 @@
         android:padding="20dp"
         android:textSize="20sp"
         android:textStyle="bold"
-        android:textColor="#212121"
+        android:textColor="?android:attr/textColorPrimary"
         android:drawablePadding="12dp" />
 
 </com.google.android.material.card.MaterialCardView>

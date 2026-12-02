@@ -42,6 +42,14 @@ class MeterListActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_meter_list)
 
+        // Защита от перекрытия нижней панелью навигации
+        androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.main)) { view, insets ->
+            val statusBar = insets.getInsets(androidx.core.view.WindowInsetsCompat.Type.statusBars()).top
+            val navBar = insets.getInsets(androidx.core.view.WindowInsetsCompat.Type.navigationBars()).bottom
+            view.setPadding(0, statusBar, 0, navBar)
+            insets
+        }
+
         settings = AppSettings(this)
 
         val objectName = intent.getStringExtra(EXTRA_OBJECT_NAME) ?: "Объект"
