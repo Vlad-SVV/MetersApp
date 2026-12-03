@@ -21,6 +21,7 @@
             android:padding="16dp"
             android:paddingTop="56dp">
 
+            <!-- Блок с информацией о счётчике -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -66,47 +67,66 @@
                 android:layout_marginTop="4dp"
                 android:layout_marginBottom="16dp" />
 
-            <com.github.mikephil.charting.charts.LineChart
-                android:id="@+id/consumptionChart"
-                android:layout_width="match_parent"
-                android:layout_height="220dp"
-                android:layout_marginTop="16dp"
-                android:layout_marginBottom="16dp" />
-
-            <!-- Блок с итогами под графиком -->
-            <LinearLayout
-                android:id="@+id/totalsLayout"
+            <!-- Кнопка переключения графика -->
+            <TextView
+                android:id="@+id/toggleChartButton"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:orientation="vertical"
-                android:background="#F8F9FA"
-                android:padding="12dp"
-                android:layout_marginBottom="16dp">
+                android:text="📉 Свернуть график"
+                android:textSize="14sp"
+                android:textColor="#1976D2"
+                android:textStyle="bold"
+                android:gravity="center"
+                android:padding="8dp"
+                android:layout_marginTop="8dp"
+                android:background="?attr/selectableItemBackground" />
 
-                <TextView
-                    android:id="@+id/totalConsumptionText"
+            <!-- Контейнер для графика и итогов -->
+            <LinearLayout
+                android:id="@+id/chartContainer"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical">
+
+                <com.github.mikephil.charting.charts.LineChart
+                    android:id="@+id/consumptionChart"
+                    android:layout_width="match_parent"
+                    android:layout_height="220dp" />
+
+                <LinearLayout
+                    android:id="@+id/totalsLayout"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:textSize="16sp"
-                    android:textStyle="bold"
-                    android:textColor="#212121"
-                    android:text="Общий расход: 0 м³" />
+                    android:orientation="vertical"
+                    android:background="#F8F9FA"
+                    android:padding="12dp"
+                    android:layout_marginBottom="16dp">
 
-                <TextView
-                    android:id="@+id/totalCostText"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:textSize="16sp"
-                    android:textStyle="bold"
-                    android:textColor="#1976D2"
-                    android:layout_marginTop="4dp"
-                    android:text="Общая стоимость: 0.00 руб." />
+                    <TextView
+                        android:id="@+id/totalConsumptionText"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:textSize="16sp"
+                        android:textStyle="bold"
+                        android:textColor="?android:attr/textColorPrimary"
+                        android:text="Общий расход: 0 м³" />
 
+                    <TextView
+                        android:id="@+id/totalCostText"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:textSize="16sp"
+                        android:textStyle="bold"
+                        android:textColor="#1976D2"
+                        android:layout_marginTop="4dp"
+                        android:text="Общая стоимость: 0.00 руб." />
+                </LinearLayout>
             </LinearLayout>
 
         </LinearLayout>
     </ScrollView>
 
+    <!-- Список показаний -->
     <androidx.recyclerview.widget.RecyclerView
         android:id="@+id/readingsRecyclerView"
         android:layout_width="match_parent"

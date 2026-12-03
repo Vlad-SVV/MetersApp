@@ -67,6 +67,22 @@ class MeterDetailActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_meter_detail)
 
+        // Логика сворачивания графика
+        val toggleBtn = findViewById<TextView>(R.id.toggleChartButton)
+        val chartContainer = findViewById<android.view.View>(R.id.chartContainer)
+        var isChartVisible = true
+
+        toggleBtn.setOnClickListener {
+            isChartVisible = !isChartVisible
+            if (isChartVisible) {
+                chartContainer.visibility = android.view.View.VISIBLE
+                toggleBtn.text = "📉 Свернуть график"
+            } else {
+                chartContainer.visibility = android.view.View.GONE
+                toggleBtn.text = "📈 Показать график"
+            }
+        }
+
         // Защита от перекрытия и сверху, и снизу
         androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.main)) { view, insets ->
             val statusBarHeight = insets.getInsets(androidx.core.view.WindowInsetsCompat.Type.statusBars()).top
@@ -198,7 +214,13 @@ class MeterDetailActivity : AppCompatActivity() {
             chart.setNoDataText("Добавьте больше показаний для графика")
             chart.invalidate()
             totalsLayout.visibility = android.view.View.GONE
+
+            // Прячем кнопку переключения, если графика нет
+            findViewById<TextView>(R.id.toggleChartButton).visibility = android.view.View.GONE
             return
+        } else {
+            // Показываем кнопку, если данные есть
+            findViewById<TextView>(R.id.toggleChartButton).visibility = android.view.View.VISIBLE
         }
 
         val chronologicalReadings = readings.reversed()
@@ -485,9 +507,11 @@ class MeterDetailActivity : AppCompatActivity() {
             }.setNegativeButton("Отмена", null).show()
     }
 
+
     private fun writeCsvToUri(uri: Uri) {
         val meter = currentMeter ?: return
-        val readings = adapter.getItems() // Вот тут теперь ошибки не будет
+        val readings = adapter.getItems()
+        val tariffsList = viewModel.tariffs.value // <-- Берем актуальный список тарифов
         val dateFormat = SimpleDateFormat("dd.MM.yyyy", Locale.getDefault())
 
         try {
@@ -503,16 +527,34 @@ class MeterDetailActivity : AppCompatActivity() {
                     var consumption = ""
                     var cost = ""
 
+                    // Ищем тариф, действовавший на дату этого показания
+                    val applicableTariff = tariffsList.filter { it.dateFrom <= r.date }.maxByOrNull { it.dateFrom }
+
                     if (r.value != null && prev?.value != null) {
                         val diff = r.value - prev.value
-                        consumption = "%.2f".format(diff).replace(',', '.')
-                        if (meter.tariff != null) cost = "%.2f".format(diff * meter.tariff).replace(',', '.')
+                        if (diff >= 0) {
+                            consumption = "%.2f".format(diff).replace(',', '.')
+                            if (applicableTariff != null) {
+                                cost = "%.2f".format(diff * applicableTariff.rate).replace(',', '.')
+                            }
+                        } else {
+                            consumption = "Ошибка ввода"
+                        }
                     } else if (r.valueDay != null && r.valueNight != null && prev?.valueDay != null && prev.valueNight != null) {
                         val diffDay = r.valueDay - prev.valueDay
                         val diffNight = r.valueNight - prev.valueNight
-                        consumption = "День: %.2f, Ночь: %.2f".format(diffDay, diffNight).replace(',', '.')
-                        if (meter.tariff != null && meter.tariffNight != null) cost = "%.2f".format(diffDay * meter.tariff + diffNight * meter.tariffNight).replace(',', '.')
+
+                        if (diffDay >= 0 && diffNight >= 0) {
+                            consumption = "День: %.2f, Ночь: %.2f".format(diffDay, diffNight).replace(',', '.')
+                            if (applicableTariff != null && applicableTariff.rateNight != null) {
+                                val sum = diffDay * applicableTariff.rate + diffNight * applicableTariff.rateNight
+                                cost = "%.2f".format(sum).replace(',', '.')
+                            }
+                        } else {
+                            consumption = "Ошибка ввода"
+                        }
                     }
+
                     writer.write("$dateStr;${r.value ?: ""};${r.valueDay ?: ""};${r.valueNight ?: ""};$consumption;$cost\n")
                 }
                 writer.flush()
