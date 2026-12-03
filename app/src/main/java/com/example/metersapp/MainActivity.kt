@@ -6,27 +6,35 @@ import android.widget.EditText
 import androidx.activity.viewModels
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
+import androidx.appcompat.app.AppCompatDelegate // <-- Добавили импорт
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.example.metersapp.data.entity.MeterObject
 import com.example.metersapp.ui.adapter.ObjectAdapter
 import com.example.metersapp.ui.viewmodel.MainViewModel
-import kotlinx.coroutines.launch
-
 import com.example.metersapp.utils.AppSettings
+import kotlinx.coroutines.launch
 
 class MainActivity : AppCompatActivity() {
 
     private val viewModel: MainViewModel by viewModels()
-
     private lateinit var settings: AppSettings
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+
+        // 1. Применяем сохраненную тему ДО setContentView
+        settings = AppSettings(this)
+        when (settings.themeMode) {
+            1 -> AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_NO)
+            2 -> AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_YES)
+            else -> AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM)
+        }
+
         setContentView(R.layout.activity_main)
 
-        // Защита от перекрытия нижней панелью навигации
+        // 2. Защита от перекрытия панелями
         androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.main)) { view, insets ->
             val statusBar = insets.getInsets(androidx.core.view.WindowInsetsCompat.Type.statusBars()).top
             val navBar = insets.getInsets(androidx.core.view.WindowInsetsCompat.Type.navigationBars()).bottom
@@ -34,36 +42,34 @@ class MainActivity : AppCompatActivity() {
             insets
         }
 
-        settings = AppSettings(this)
+        // 3. Кнопка настроек
+        findViewById<android.widget.ImageButton>(R.id.settingsButton).setOnClickListener {
+            startActivity(android.content.Intent(this, SettingsActivity::class.java))
+        }
 
-/*
-// СЕКРЕТНЫЙ ПЕРЕКЛЮЧАТЕЛЬ (зажать на 3 секунды)
+        /*
+        // СЕКРЕТНЫЙ ПЕРЕКЛЮЧАТЕЛЬ (зажать на 3 секунды)
         val handler = android.os.Handler(android.os.Looper.getMainLooper())
         val proRunnable = Runnable {
-            // Этот код сработает, только если продержать палец 3 секунды
             settings.isProVersion = !settings.isProVersion
             val status = if (settings.isProVersion) "ВКЛЮЧЕН (Безлимит)" else "ВЫКЛЮЧЕН (Лимиты)"
             android.widget.Toast.makeText(this, "Pro-режим: $status", android.widget.Toast.LENGTH_LONG).show()
-
         }
 
         findViewById<android.widget.TextView>(R.id.titleText).setOnTouchListener { _, event ->
             when (event.action) {
                 android.view.MotionEvent.ACTION_DOWN -> {
-                    // Палец коснулся экрана — запускаем таймер на 3000 мс (3 секунды)
                     handler.postDelayed(proRunnable, 3000)
                     true
                 }
                 android.view.MotionEvent.ACTION_UP, android.view.MotionEvent.ACTION_CANCEL -> {
-                    // Палец отпущен раньше времени — отменяем таймер
                     handler.removeCallbacks(proRunnable)
                     true
                 }
                 else -> false
             }
         }
-
- */
+        */
 
         val recyclerView = findViewById<RecyclerView>(R.id.objectsRecyclerView)
         val addButton = findViewById<Button>(R.id.addObjectButton)
@@ -71,14 +77,12 @@ class MainActivity : AppCompatActivity() {
 
         val adapter = ObjectAdapter(
             onClick = { obj ->
-                // Открываем экран счётчиков (как и раньше)
                 val intent = android.content.Intent(this, MeterListActivity::class.java)
                 intent.putExtra(MeterListActivity.EXTRA_OBJECT_NAME, obj.name)
                 intent.putExtra(MeterListActivity.EXTRA_OBJECT_ID, obj.id)
                 startActivity(intent)
             },
             onLongClick = { obj ->
-                // Показываем меню действий
                 showObjectActionsDialog(obj)
             }
         )
@@ -97,8 +101,6 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-
-    /** Диалог «Что сделать?» при долгом нажатии */
     private fun showObjectActionsDialog(obj: MeterObject) {
         val options = arrayOf("Редактировать", "Удалить")
         AlertDialog.Builder(this)
@@ -112,7 +114,6 @@ class MainActivity : AppCompatActivity() {
             .show()
     }
 
-    /** Подтверждение удаления */
     private fun confirmDeleteObject(obj: MeterObject) {
         AlertDialog.Builder(this)
             .setTitle("Удалить объект?")
@@ -124,11 +125,9 @@ class MainActivity : AppCompatActivity() {
             .show()
     }
 
-    /** Диалог добавления или редактирования объекта */
     private fun showAddEditObjectDialog(existing: MeterObject?) {
         val input = EditText(this)
 
-        // Проверяем лимит: если создаем новый, объектов >= 1 и это НЕ Pro-версия
         if (existing == null && !settings.isProVersion && viewModel.objects.value.size >= 1) {
             AlertDialog.Builder(this)
                 .setTitle("Ограничение бесплатной версии")
@@ -138,7 +137,6 @@ class MainActivity : AppCompatActivity() {
             return
         }
 
-        // Если редактируем — подставляем текущее имя
         if (existing != null) {
             input.setText(existing.name)
         }

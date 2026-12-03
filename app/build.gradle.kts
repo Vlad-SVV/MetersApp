@@ -26,9 +26,15 @@ android {
             }
         }
     }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_11
         targetCompatibility = JavaVersion.VERSION_11
+    }
+
+    // Вот правильное место для этого блока (внутри android, но вне compileOptions)
+    buildFeatures {
+        buildConfig = true
     }
 }
 
@@ -41,16 +47,18 @@ dependencies {
     testImplementation(libs.junit)
     androidTestImplementation(libs.androidx.espresso.core)
     androidTestImplementation(libs.androidx.junit)
+
     // Room — база данных
     implementation("androidx.room:room-runtime:${libs.versions.room.get()}")
     implementation("androidx.room:room-ktx:${libs.versions.room.get()}")
     ksp("androidx.room:room-compiler:${libs.versions.room.get()}")
+
     // Lifecycle + Coroutines
     implementation(libs.androidx.lifecycle.viewmodel.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.androidx.recyclerview)
+
     // Графики
     implementation("com.github.PhilJay:MPAndroidChart:v3.1.0")
-
 }
