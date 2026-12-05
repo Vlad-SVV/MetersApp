@@ -79,20 +79,28 @@ class MeterDetailActivity : AppCompatActivity() {
             popup.menu.add(0, 2, 1, "Экспорт в CSV")
             popup.menu.add(0, 3, 2, "Импорт из CSV")
             popup.menu.add(0, 4, 3, "Экспорт в PDF (Отчет)") // <-- НОВЫЙ ПУНКТ
+            popup.menu.add(0, 5, 4, "Информация о поверке") // <-- НОВЫЙ ПУНКТ
 
             popup.setOnMenuItemClickListener { item ->
                 when (item.itemId) {
                     1 -> { showTariffHistoryDialog(); true }
                     2 -> {
-                        // ... (код экспорта CSV)
+                        val meter = currentMeter
+                        if (meter != null) {
+                            val safeName = meter.name.replace(" ", "_")
+                            val safeSerial = meter.serialNumber.replace(" ", "_")
+                            val fileName = "Meter_${safeName}_${safeSerial}_${System.currentTimeMillis()}.csv"
+                            createCsvLauncher.launch(fileName)
+                        }
                         true
                     }
-                    3 -> { openCsvLauncher.launch(arrayOf("text/csv")); true }
-                    4 -> { // ВЫЗОВ ЭКСПОРТА В PDF
+                    3 -> { openCsvLauncher.launch(arrayOf("text/csv", "text/comma-separated-values", "application/csv", "text/plain", "*/*")); true }
+                    4 -> {
                         val safeName = currentMeter?.name?.replace(" ", "_") ?: "Meter"
                         createPdfLauncher.launch("Report_${safeName}.pdf")
                         true
                     }
+                    5 -> { showVerificationInfoDialog(); true } // <-- ВЫЗОВ НОВОГО ОКНА
                     else -> false
                 }
             }
@@ -693,5 +701,50 @@ class MeterDetailActivity : AppCompatActivity() {
         } finally {
             pdfDocument.close()
         }
+    }
+
+    private fun showVerificationInfoDialog() {
+        val meter = currentMeter ?: return
+        val dateFormat = SimpleDateFormat("dd.MM.yyyy", Locale.getDefault())
+
+        val startDate = dateFormat.format(Date(meter.verificationDate))
+        val endDate = dateFormat.format(Date(meter.verificationEndDate))
+
+        // Считаем, сколько дней осталось
+        val currentTime = System.currentTimeMillis()
+        val diff = meter.verificationEndDate - currentTime
+        val daysLeft = diff / (1000 * 60 * 60 * 24)
+
+        val message = buildString {
+            append("Счётчик: ${meter.name}\n")
+            append("Заводской №: ${meter.serialNumber}\n\n")
+            append("Дата поверки: $startDate\n")
+            append("Действительна до: $endDate\n\n")
+
+            if (daysLeft < 0) {
+                append("🚨 ВНИМАНИЕ: ПОВЕРКА ПРОСРОЧЕНА!")
+            } else {
+                // Считаем месяцы и оставшиеся дни
+                val monthsLeft = daysLeft / 30
+                val remainingDays = daysLeft % 30
+
+                if (monthsLeft > 0) {
+                    append("Осталось: $monthsLeft мес. $remainingDays дн.")
+                    // Если осталось больше года, можно добавить подсказку про годы
+                    if (monthsLeft >= 12) {
+                        val years = monthsLeft / 12
+                        append("\n(это примерно $years г.)")
+                    }
+                } else {
+                    append("Осталось дней: $daysLeft")
+                }
+            }
+        }
+
+        AlertDialog.Builder(this)
+            .setTitle("Информация о поверке")
+            .setMessage(message)
+            .setPositiveButton("Понятно", null)
+            .show()
     }
 }

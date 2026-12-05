@@ -31,7 +31,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
-            android:hint="Показание (день)"
+            android:hint="Показание Т1 (день)"
             android:inputType="numberDecimal"
             android:visibility="gone" />
 
@@ -40,7 +40,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
-            android:hint="Показание (ночь)"
+            android:hint="Показание Т2 (ночь)"
             android:inputType="numberDecimal"
             android:visibility="gone" />
 
