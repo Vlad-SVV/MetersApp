@@ -47,6 +47,7 @@ class MainActivity : AppCompatActivity() {
             startActivity(android.content.Intent(this, SettingsActivity::class.java))
         }
 
+
         /*
         // СЕКРЕТНЫЙ ПЕРЕКЛЮЧАТЕЛЬ (зажать на 3 секунды)
         val handler = android.os.Handler(android.os.Looper.getMainLooper())

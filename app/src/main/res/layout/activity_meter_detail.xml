@@ -42,6 +42,7 @@
                     android:layout_height="48dp"
                     android:src="@android:drawable/ic_menu_more"
                     android:background="?attr/selectableItemBackgroundBorderless"
+                    android:contentDescription="Дополнительное меню"
                     app:tint="#757575" />
             </LinearLayout>
 
@@ -81,12 +82,45 @@
                 android:layout_marginTop="8dp"
                 android:background="?attr/selectableItemBackground" />
 
+
             <!-- Контейнер для графика и итогов -->
             <LinearLayout
                 android:id="@+id/chartContainer"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="vertical">
+
+                <!-- Переключатель для двухтарифного графика -->
+                <RadioGroup
+                    android:id="@+id/chartModeRadioGroup"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal"
+                    android:gravity="center"
+                    android:visibility="gone"
+                    android:layout_marginBottom="8dp">
+
+                    <RadioButton
+                        android:id="@+id/radioSum"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Сумма"
+                        android:checked="true" />
+
+                    <RadioButton
+                        android:id="@+id/radioDay"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="День"
+                        android:layout_marginStart="8dp" />
+
+                    <RadioButton
+                        android:id="@+id/radioNight"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Ночь"
+                        android:layout_marginStart="8dp" />
+                </RadioGroup>
 
                 <com.github.mikephil.charting.charts.LineChart
                     android:id="@+id/consumptionChart"
@@ -98,7 +132,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:orientation="vertical"
-                    android:background="#F8F9FA"
+                    android:background="?attr/colorSurfaceVariant"
                     android:padding="12dp"
                     android:layout_marginBottom="16dp">
 
@@ -117,9 +151,28 @@
                         android:layout_height="wrap_content"
                         android:textSize="16sp"
                         android:textStyle="bold"
-                        android:textColor="#1976D2"
+                        android:textColor="?attr/colorPrimary"
                         android:layout_marginTop="4dp"
                         android:text="Общая стоимость: 0.00 руб." />
+
+                    <TextView
+                        android:id="@+id/totalAverageText"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:textSize="14sp"
+                        android:textColor="?android:attr/textColorSecondary"
+                        android:layout_marginTop="8dp"
+                        android:text="В среднем: 0 м³ в месяц" />
+
+                    <TextView
+                        android:id="@+id/totalForecastText"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:textSize="14sp"
+                        android:textColor="?android:attr/textColorSecondary"
+                        android:layout_marginTop="2dp"
+                        android:text="Прогноз на месяц: ~0.00 руб." />
+
                 </LinearLayout>
             </LinearLayout>
 
