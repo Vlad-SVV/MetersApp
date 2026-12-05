@@ -14,4 +14,15 @@ class AppSettings(context: Context) {
     var themeMode: Int
         get() = prefs.getInt("theme_mode", 0)
         set(value) = prefs.edit().putInt("theme_mode", value).apply()
+
+    // Включены ли напоминания о передаче показаний
+    var isReminderEnabled: Boolean
+        get() = prefs.getBoolean("is_reminder_enabled", true)
+        set(value) = prefs.edit().putBoolean("is_reminder_enabled", value).apply()
+
+    // В какой день месяца напоминать (по умолчанию 20-е)
+    var reminderDay: Int
+        get() = prefs.getInt("reminder_day", 20)
+        set(value) = prefs.edit().putInt("reminder_day", value).apply()
+
 }

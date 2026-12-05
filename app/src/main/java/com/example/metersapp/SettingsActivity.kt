@@ -8,6 +8,7 @@ import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.app.AppCompatDelegate
 import com.example.metersapp.utils.AppSettings
+import android.widget.CheckBox
 
 class SettingsActivity : AppCompatActivity() {
 
@@ -18,6 +19,32 @@ class SettingsActivity : AppCompatActivity() {
         setContentView(R.layout.activity_settings)
 
         settings = AppSettings(this)
+
+        val reminderCheckbox = findViewById<android.widget.CheckBox>(R.id.reminderCheckbox)
+        val daySpinner = findViewById<android.widget.Spinner>(R.id.daySpinner)
+
+        // Заполняем спиннер числами от 1 до 31
+        val daysList = (1..31).toList()
+        val spinnerAdapter = android.widget.ArrayAdapter(this, android.R.layout.simple_spinner_item, daysList)
+        spinnerAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
+        daySpinner.adapter = spinnerAdapter
+
+        // Устанавливаем текущие значения из настроек
+        reminderCheckbox.isChecked = settings.isReminderEnabled
+        daySpinner.setSelection(daysList.indexOf(settings.reminderDay).coerceAtLeast(0))
+
+        // Сохраняем при переключении галочки
+        reminderCheckbox.setOnCheckedChangeListener { _, isChecked ->
+            settings.isReminderEnabled = isChecked
+        }
+
+        // Сохраняем при выборе дня в спиннере
+        daySpinner.onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(parent: android.widget.AdapterView<*>?, view: android.view.View?, position: Int, id: Long) {
+                settings.reminderDay = daysList[position]
+            }
+            override fun onNothingSelected(parent: android.widget.AdapterView<*>?) {}
+        }
 
         val radioGroup = findViewById<RadioGroup>(R.id.themeRadioGroup)
         val radioSystem = findViewById<android.widget.RadioButton>(R.id.radioSystem)

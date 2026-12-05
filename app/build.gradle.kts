@@ -13,8 +13,8 @@ android {
         applicationId = "com.example.metersapp"
         minSdk = 24
         targetSdk = 37
-        versionCode = 5
-        versionName = "1.4"
+        versionCode = 6
+        versionName = "1.5"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -61,4 +61,7 @@ dependencies {
 
     // Графики
     implementation("com.github.PhilJay:MPAndroidChart:v3.1.0")
+
+    // WorkManager для фоновых задач (уведомлений)
+    implementation("androidx.work:work-runtime-ktx:2.9.0")
 }

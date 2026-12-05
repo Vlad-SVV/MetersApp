@@ -30,4 +30,8 @@ interface ReadingDao {
     /** Удалить показание */
     @Delete
     suspend fun delete(reading: Reading)
+
+    /** Считает количество показаний за определенный период (например, за текущий месяц) */
+    @Query("SELECT COUNT(*) FROM readings WHERE date >= :startDate AND date <= :endDate")
+    suspend fun getReadingsCountInPeriod(startDate: Long, endDate: Long): Int
 }
