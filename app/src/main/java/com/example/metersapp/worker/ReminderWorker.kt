@@ -28,10 +28,11 @@ class ReminderWorker(appContext: Context, workerParams: WorkerParameters) : Coro
         val currentDay = calendar.get(Calendar.DAY_OF_MONTH)
 
         if (currentDay == settings.reminderDay) {
-            // 3. Проверяем, вводил ли пользователь показания в этом месяце
-            if (!hasReadingsThisMonth(calendar)) {
-                showNotification()
-            }
+            // 3. Проверяем, есть ли уже показания за этот месяц
+            val hasReadings = hasReadingsThisMonth(calendar)
+
+            // 4. Передаем результат в уведомление (true = есть, false = нет)
+            showNotification(hasReadings)
         }
 
         return Result.success()
@@ -39,8 +40,7 @@ class ReminderWorker(appContext: Context, workerParams: WorkerParameters) : Coro
 
     private suspend fun hasReadingsThisMonth(calendar: Calendar): Boolean {
         // Начало месяца
-        val startOfMonth = Calendar.getInstance()
-        startOfMonth.timeInMillis = calendar.timeInMillis
+        val startOfMonth = calendar.clone() as Calendar
         startOfMonth.set(Calendar.DAY_OF_MONTH, 1)
         startOfMonth.set(Calendar.HOUR_OF_DAY, 0)
         startOfMonth.set(Calendar.MINUTE, 0)
@@ -48,8 +48,7 @@ class ReminderWorker(appContext: Context, workerParams: WorkerParameters) : Coro
         startOfMonth.set(Calendar.MILLISECOND, 0)
 
         // Конец месяца
-        val endOfMonth = Calendar.getInstance()
-        endOfMonth.timeInMillis = calendar.timeInMillis
+        val endOfMonth = calendar.clone() as Calendar
         endOfMonth.set(Calendar.DAY_OF_MONTH, endOfMonth.getActualMaximum(Calendar.DAY_OF_MONTH))
         endOfMonth.set(Calendar.HOUR_OF_DAY, 23)
         endOfMonth.set(Calendar.MINUTE, 59)
@@ -59,13 +58,10 @@ class ReminderWorker(appContext: Context, workerParams: WorkerParameters) : Coro
         val db = AppDatabase.getInstance(applicationContext)
         val count = db.readingDao().getReadingsCountInPeriod(startOfMonth.timeInMillis, endOfMonth.timeInMillis)
 
-        // ВЫВОДИМ В ЛОГИ, ЧТО НАШЛА ПРОГРАММА
-        android.util.Log.d("REMINDER_TEST", "Найдено показаний за этот месяц: $count")
-
         return count > 0
     }
 
-    private fun showNotification() {
+    private fun showNotification(hasReadings: Boolean) {
         val channelId = "meter_reminders"
         val notificationManager = applicationContext.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
 
@@ -79,10 +75,26 @@ class ReminderWorker(appContext: Context, workerParams: WorkerParameters) : Coro
         }
         val pendingIntent = PendingIntent.getActivity(applicationContext, 0, intent, PendingIntent.FLAG_IMMUTABLE)
 
+        // --- НОВАЯ ЛОГИКА ТЕКСТА ---
+        val title: String
+        val text: String
+
+        if (hasReadings) {
+            // Показания уже есть, нужно только передать
+            title = "Пора передать показания в УК!"
+            text = "Вы уже ввели показания в этом месяце. Не забудьте передать их в управляющую компанию."
+        } else {
+            // Показаний нет, нужно и снять, и передать
+            title = "Пора снять и передать показания!"
+            text = "Вы еще не вводили показания в этом месяце. Снимите данные со счётчиков и передайте их в УК."
+        }
+        // ---------------------------
+
         val notification = NotificationCompat.Builder(applicationContext, channelId)
-            .setSmallIcon(R.drawable.ic_cold_water) // Оставляем вашу любимую иконку
-            .setContentTitle("Пора передать показания!")
-            .setContentText("Не забудьте внести показания счётчиков за этот месяц.")
+            .setSmallIcon(R.drawable.ic_cold_water)
+            .setContentTitle(title)
+            .setContentText(text)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(text)) // Чтобы текст не обрезался
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
             .setContentIntent(pendingIntent)
             .setAutoCancel(true)

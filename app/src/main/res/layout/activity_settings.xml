@@ -100,7 +100,8 @@
         <Spinner
             android:id="@+id/daySpinner"
             android:layout_width="wrap_content"
-            android:layout_height="wrap_content" />
+            android:layout_height="48dp"
+            android:paddingHorizontal="12dp" />
     </LinearLayout>
 
     <Button
