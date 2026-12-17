@@ -582,6 +582,12 @@ class MeterDetailActivity : AppCompatActivity() {
         val tariffs = viewModel.tariffs.value
         val dateFormat = SimpleDateFormat("dd.MM.yyyy", Locale.getDefault())
 
+        // ОПРЕДЕЛЯЕМ ЕДИНИЦЫ ИЗМЕРЕНИЯ
+        val unit = when (meter.type) {
+            MeterType.COLD_WATER, MeterType.HOT_WATER, MeterType.GAS -> "м³"
+            MeterType.ELECTRICITY -> "кВт·ч"
+        }
+
         // Размер страницы А4 в пикселях (при 72 dpi)
         val pageWidth = 595
         val pageHeight = 842
@@ -621,13 +627,13 @@ class MeterDetailActivity : AppCompatActivity() {
         // 2. Таблица показаний
         canvas.drawText("Дата", margin, yPosition, titlePaint.apply { textSize = 14f })
         canvas.drawText("Показание", margin + 100f, yPosition, titlePaint)
-        canvas.drawText("Расход", margin + 200f, yPosition, titlePaint)
-        canvas.drawText("Стоимость", margin + 300f, yPosition, titlePaint)
+        canvas.drawText("Расход ($unit)", margin + 200f, yPosition, titlePaint) // <-- Добавили единицы в заголовок
+        canvas.drawText("Стоимость", margin + 320f, yPosition, titlePaint)
         yPosition += 10f
         canvas.drawLine(margin, yPosition, pageWidth - margin, yPosition, linePaint)
         yPosition += 20f
 
-        // Берем последние 20 показаний, чтобы не уйти на вторую страницу
+        // Берем последние 20 показаний
         val displayReadings = readings.take(20)
         var totalCons = 0.0
         var totalCost = 0.0
@@ -672,7 +678,7 @@ class MeterDetailActivity : AppCompatActivity() {
             canvas.drawText(dateStr, margin, yPosition, textPaint)
             canvas.drawText(valStr, margin + 100f, yPosition, textPaint)
             canvas.drawText(consStr, margin + 200f, yPosition, textPaint)
-            canvas.drawText(costStr, margin + 300f, yPosition, textPaint)
+            canvas.drawText(costStr, margin + 320f, yPosition, textPaint)
 
             yPosition += 20f
         }
@@ -684,7 +690,8 @@ class MeterDetailActivity : AppCompatActivity() {
         // 3. Итоги
         canvas.drawText("Итого за период:", margin, yPosition, titlePaint.apply { textSize = 16f })
         yPosition += 25f
-        canvas.drawText("Общий расход: %.2f".format(totalCons), margin, yPosition, textPaint.apply { textSize = 14f; isFakeBoldText = true })
+        // Добавили единицы измерения в итоговый расход
+        canvas.drawText("Общий расход: %.2f %s".format(totalCons, unit), margin, yPosition, textPaint.apply { textSize = 14f; isFakeBoldText = true })
         yPosition += 20f
         canvas.drawText("Общая стоимость: %.2f руб.".format(totalCost), margin, yPosition, textPaint)
 
